@@ -9,7 +9,7 @@ Use these instructions to run the examples when working with Java Client API sou
 
 1. Inside Eclipse, select `Import...` from the `File` menu and navigate to the project root to import the project into Eclipse.
 1. Create the necessary users then modify your copy of `src/main/resources/Example.properties` to match your MarkLogic connection information, using the instructions in src/main/resources/example/README.txt.
-1. To run an example, right-click on it in the Package Explorer and select Run As...Java Application.
+1. To run an example, right-click on it in the Package Explorer and select Run As...Java Application. You will need to select the class name to run.
 
 ## From a Pre-Packaged Distribution, Using the Command Line
 Use these instructions to run the examples when working with a pre-built Java Client API library, such as the ZIP file available from developer.marklogic.com. The example source code is included in the example/ subdirectory after you unpack the ZIP file.
