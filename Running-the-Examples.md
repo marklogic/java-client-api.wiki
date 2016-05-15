@@ -24,5 +24,5 @@ For example, the following commands compile all the Cookbook examples and run th
 ```
 cd java-client-3.0.1/example
 javac -cp "../lib/*" com/marklogic/client/example/cookbook/*.java
-java -cp ".;../lib/*" com.marklogic.client.example.cookbook.DocumentWrite
+java -cp ".:../lib/*" com.marklogic.client.example.cookbook.DocumentWrite
 ```
