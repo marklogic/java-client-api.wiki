@@ -1,7 +1,7 @@
 The Maven `eclipse:eclipse` [goal](http://maven.apache.org/plugins/maven-eclipse-plugin/eclipse-mojo.html) generates metadata that allows you to import and build the project in [Eclipse](http://www.eclipse.org/).
 
 ## Running the Eclipse Goal
-First make sure you have [Maven installed](http://maven.apache.org/download.cgi). From your command line run `which mvn`. If installed and properly configured it should return something like `/usr/local/bin/svn`. 
+First make sure you have [Maven installed](http://maven.apache.org/download.cgi). From your command line run `which mvn`. If installed and properly configured it should return something like `/usr/local/bin/mvn`. 
 
 From the project root run `mvn eclipse:eclipse`. If successful, this will generate two files: `.project` and `.classpath`. To import the project into Eclipse, select `Import...` from the `File` menu and navigate to the project root. 
 
