@@ -25,7 +25,7 @@ a stored procedure. The data service allows the service developer to encapsulate
 constrain or enhance queries and updates with business logic. 
 
 MarkLogic provides a rich scripting environment as part of the DBMS. The developer implements data services 
-using an imperative programming language in addition to a declarative query language. MarkLogic support JavaScript and 
+using an imperative programming language in addition to a declarative query language. MarkLogic supports JavaScript and 
 XQuery runtimes. MarkLogic optimizes this code to run close to the data, minimizing data transfer and leveraging 
 cluster-wide indexes and caches. 
 
