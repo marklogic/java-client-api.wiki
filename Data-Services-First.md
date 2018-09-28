@@ -30,7 +30,7 @@ XQuery runtimes. MarkLogic optimizes this code to run close to the data, minimiz
 cluster-wide indexes and caches. 
 
 Enterprise middle-tier business logic generally integrates many services: data services from a MarkLogic cluster 
-as well as services from other providers. This service orchestration and business logic happens at a layer above the 
+as well as services from other providers. This service orchestration and business logic happen at a layer above the 
 data infrastructure, outside of a particular service provider. The flexibility to mix and match services and decouple 
 providers and consumers is one of the benefits of a service-oriented architecture. 
 
