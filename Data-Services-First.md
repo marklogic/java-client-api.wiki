@@ -500,7 +500,7 @@ deployed to the same database directory as the value of the `endpointDirectory`
 property of the service declaration file (`service.json`).
 
 To load a directory into the modules database, you can use the 
-`mlLoadModules` task provided by ml-gradle. You supply the
+`mlReloadModules` task provided by ml-gradle. You supply the
 properties required for deployment including the following:
 
 *  `mlModulesDatabaseName` - required
@@ -518,7 +518,7 @@ a task.
 After you have configured the properties, the command to load
 the modules would resemble the following example:
 
-    gradle mlLoadModules
+    gradle mlReloadModules
 
 For more information, see:
 
