@@ -473,7 +473,7 @@ For the command-line approach, the Gradle build script would
 resemble the following example:
 
     plugins {
-        id 'com.marklogic.ml-development-tools' version '4.1.0'
+        id 'com.marklogic.ml-development-tools' version '4.1.1'
     }
 
 On Linux, the command-line for initializing the `lookupPricingFactors.sjs`
@@ -503,6 +503,10 @@ To load a directory into the modules database, you can use the
 `mlReloadModules` task provided by ml-gradle. You supply the
 properties required for deployment including the following:
 
+*  `mlHost` - required
+*  `mlAppServicesUsername` - required if not `admin` and `mlPassword` not set
+*  `mlAppServicesPassword` - required if not `admin` and `mlUsername` not set
+*  `mlAppServicesPort` - required if not `8000`
 *  `mlModulesDatabaseName` - required
 *  `mlModulePermissions` - required
 *  `mlNoRestServer` - required to be true
@@ -562,7 +566,7 @@ a class with a method for each endpoint in the priceDynamically service
 might resemble the following example:
 
     plugins {
-        id 'com.marklogic.ml-development-tools' version '4.1.0'
+        id 'com.marklogic.ml-development-tools' version '4.1.1'
     }
     task generateDynamicPricer(type: com.marklogic.client.tools.gradle.EndpointProxiesGenTask) {
         serviceDeclarationFile = 'src/main/ml-modules/root/inventory/priceDynamically/service.json'
