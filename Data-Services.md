@@ -1,4 +1,4 @@
-# Creating Proxy Services Using the MarkLogic Java Development Tools
+# Creating Data Services Using the MarkLogic Java Development Tools
 
 The MarkLogic Java Client API includes development tooling and runtime proxies so a Java application can access 
 custom data services in a MarkLogic cluster. The Java application calls strongly typed services running 
