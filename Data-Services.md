@@ -499,9 +499,9 @@ the module database of the App Server.  Your resources must be
 deployed to the same database directory as the value of the `endpointDirectory` 
 property of the service declaration file (`service.json`).
 
-To load a directory into the modules database, you can use the 
-`mlReloadModules` task provided by ml-gradle. You supply the
-properties required for deployment including the following:
+To load a directory into the modules database, you can use either of the 
+`mlLoadModules` or `mlReloadModules` tasks provided by ml-gradle. You supply 
+the properties required for deployment including the following:
 
 *  `mlHost` - required
 *  `mlAppServicesUsername` - required if not `admin` and `mlPassword` not set
@@ -520,9 +520,10 @@ You can supply properties using a gradle.properties file or
 a task.
 
 After you have configured the properties, the command to load
-the modules would resemble the following example:
+the modules would resemble the following example (or the 
+equivalent with `mlReloadModules`):
 
-    gradle mlReloadModules
+    gradle mlLoadModules
 
 For more information, see:
 
