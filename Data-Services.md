@@ -1,5 +1,11 @@
 # Creating Data Services Using the MarkLogic Java Development Tools
 
+**Note:**  _Data Services is now documented with the MarkLogic Java API at:_
+
+[http://docs.marklogic.com/guide/java/DataServices](http://docs.marklogic.com/guide/java/DataServices)
+
+This page is retained as a convenience but not maintained.  Please consult the link above.
+
 The MarkLogic Java Client API includes development tooling and runtime proxies so a Java application can access 
 custom data services in a MarkLogic cluster. The Java application calls strongly typed services running 
 in the databases as if they were “plain old” Java methods. The API handles the underlying network protocol and 
