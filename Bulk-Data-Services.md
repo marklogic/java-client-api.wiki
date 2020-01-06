@@ -169,14 +169,22 @@ output examples earlier).
 All of the control parameters are optional and should be deleted from the 
 declaration if not used by the endpoint.
 
-Instead of a `functionName` property specifying the name of the main module, 
-the declaration for a bulk IO endpoint has an `endpoint` property specifying
-the full path of the main module in the modules database. That removes the
-need for a separate service.json declaration with an `endpointDirectory` 
-property specifying the directory containing the main module. 
+In addition to its use for bulk IO endpoints, the `*.api` declaration 
+can be used to generate Java interfaces for data operation endpoints callable 
+by business logic on the middle tier of an appserver.  The `*.api` declaration 
+for the two use cases differs in one property.
 
-Note:  The `functionName` property is allowed so the same endpoint can be
-called either by a bulk caller or by a generated class.
+*  For a bulk IO endpoint, the `*.api` declaration has an `endpoint` property 
+specifying the full path of the main module in the modules database. 
+
+*  For a data operation endpoint, the `*.api` declaration has a `functionName` 
+property specifying the name of the main module.  Code generation requires
+a separate `service.json` declaration with an `endpointDirectory` property
+specifying the directory containing the main module. 
+
+**Note:**  An `*.api` declaration may have both the `endpoint` and
+`functionName` properties so the same endpoint can be called either 
+by a bulk caller or by a generated class.
 
 The signature for an endpoint that produces output:
 
