@@ -1,4 +1,6 @@
-**Caution:**  _this page provides preliminary documentation of work in progress_
+**Caution:**  _this page documents a new capability of the 5.1.0 release
+that could have backward incompatibilities before stabilizing 
+in a future release._
 
 # Integrating Dataflow Frameworks With MarkLogic
 
