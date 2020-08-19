@@ -30,7 +30,7 @@ An instance of one of the interfaces is constructed by calling its `on()` factor
 The following example constructs an InputEndpoint instance for calling an endpoint
 that takes document input without returning any output:
 
-    InputEndpoint caller = InputEndpoint.on​(dbClient, apiDeclaration);
+    InputEndpoint caller = InputEndpoint.on(dbClient, apiDeclaration);
 
 The `*.api` declaration must have  an `endpoint` property specifying the full path 
 of the main module in the modules database.  Any `functionName` property in 
@@ -52,7 +52,7 @@ To call the specified input endpoint, use the
 [InputEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputEndpoint.html#call-java.io.InputStream:A-)
 method:
 
-    void call​(InputStream[] input);
+    void call(InputStream[] input);
 
 ### Output endpoints
 
@@ -68,7 +68,7 @@ To call the specified output endpoint, use the
 [OutputEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputEndpoint.html#call--)
 method:
 
-    InputStream[] call​();
+    InputStream[] call();
 
 ### Input-output endpoints
 
@@ -87,7 +87,7 @@ To call the specified input-output endpoint, use the
 [InputOutputEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputOutputEndpoint.html#call-java.io.InputStream:A-)
 method:
 
-    InputStream[] call​(InputStream[] input);
+    InputStream[] call(InputStream[] input);
 
 ### Exec endpoints
 
@@ -103,7 +103,7 @@ To call the specified exec endpoint, use the
 [ExecEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/ExecEndpoint.html#call--)
 method:
 
-    void call​();
+    void call();
 
 
 **Note:**  The same interfaces are also used for constructing bulk IO callers

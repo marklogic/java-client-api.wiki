@@ -134,8 +134,8 @@ The plan characteristics:
 *  must begin with a **fromView()** accessor for the rows to be exported.
 *  may project columns from the exported rows with a **select()** 
 operation.
-*  may add columns to the exported rows by joining other rows or 
-documents.
+*  may add columns to the exported rows through one-to-one joins with other rows
+or through document joins.
 *  may add expressions columns to the exported rows either before or after 
 any joins using **as()** in a **select()** operation.
 

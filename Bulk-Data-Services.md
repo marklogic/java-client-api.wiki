@@ -1,4 +1,4 @@
-**Caution:**  _this page documents a new capability of the 5.1.0 release
+**Caution:**  _this page documents a capability of the 5.3.0 release
 that could have backward incompatibilities before stabilizing 
 in a future release._
 
@@ -11,10 +11,10 @@ Executing a bulk IO endpoint involves the following roles:
 
 *  **connector developer** – implements a MarkLogic connector that integrates the Java API with a dataflow framework.
 
-*  **endpoint developer** – implements a Data Service endpoint on the MarkLogic appserver to process batches of data
+*  **endpoint developer** – implements a Data Service endpoint on the MarkLogic appserver to process batches of data
 to complete work on behalf of a job.
 
-*  **job definer** – configures the framework and MarkLogic connector to delegate work to the endpoint.  
+*  **job definer** – configures the framework and MarkLogic connector to delegate work to the endpoint.  
 
 ![Framework, connector, and endpoint layers](./images/endpointlayers.png)
 
@@ -45,23 +45,26 @@ An example that configures a caller for ingesting a stream of records:
         loader.awaitCompletion();
     }
 
-An example that configures a caller for sending records to a consumer lambda where the 
-set of records to be exported is specified in a work definition (which might, for instance,
-provide a serialized cts.query):
+An example that configures a caller for sending records to a consumer lambda, sending
+constant values to the endpoint on each request (where the constants might, for instance,
+provide a serialized cts.query that specifies the set of records to be exported):
 
     public void outputRecords(
         DatabaseClient db, String apidef, String recordSetdef, Consumer<InputStream> recordConsumer
     ) {
-        BulkOutputCaller unloader = OutputEndpoint.on(db, new StringHandle(apidef))
-                                                  .bulkCaller();
-        unloader.setWorkUnit(new StringHandle(recordSetdef));
+        OutputEndpoint outputEndpoint = OutputEndpoint.on(db, new StringHandle(apidef))
+        BulkOutputCaller unloader = outputEndpoint.bulkCaller(
+                outputEndpoint.newCallContext()
+                              .withEndpointConstants(new StringHandle(recordSetdef))
+                );
         unloader.setOutputListener(recordConsumer);
         unloader.awaitCompletion();
     }
 
 In both input and output cases, the functions of the connector implement a generic integration
-with the dataflow framework. The endpoint is specified by configuration, and the definition 
-of work is passed through to the endpoint instead of interpreted by the connector.
+with the dataflow framework. The endpoint is specified by configuring the connector. Without 
+interpretation by the connector, values passed through to the endpoint on each request 
+parameterize the endpoint to perform the work.
 
 ## Document-based IO For Endpoints
 
@@ -82,21 +85,27 @@ Visibility into whether an endpoint takes input and / or provides output makes i
 for the MarkLogic connector to call the endpoint correctly as part of a job executed 
 by the dataflow framework.
 
-## Optional Control Parameters For IO Endpoints
+## Optional Call Context For Controlling IO Endpoints
 
-In addition to input and / or output documents, an endpoint can make take the following
-optional control parameters:
+In addition to accepting document input and / or responding with document output, 
+an endpoint can let the job definer control its behavior by means of
+a **CallContext** instance constructed by the [IOEndpoint.newCallContext()](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/IOEndpoint.html#newCallContext--
+) factory method. 
 
-| Parameter     | Purpose                                                                |
-|---------------|------------------------------------------------------------------------|
-| workUnit      | Defines the work to be completed by a series of calls to the endpoint. |
-| endpointState | Supplies properties for the next call.                                 |
-| session       | Identifies in-memory storage on the enode for server-side caching.     |
+The **CallContext** supports the following fields:
 
-The job definer supplies the work unit and the initial endpoint state in the configuration, 
-which the connector passes through to the endpoint. The work unit and endpoint state must 
-specify the properties expected by the endpoint. That is, the job definer must provide 
-a work unit and initial endpoint state that is correct for the specified endpoint.
+| Field | Purpose |
+|---|---|
+| endpointConstants | Parameterizes the endpoint with immutable properties. |
+| endpointState | Provides the endpoint with mutable properties maintained on the client between calls. |
+| session | Creates or recreates an in-memory property cache on the enode. |
+
+The job definer supplies the endpoint constants and initial state in the configuration, 
+which the connector uses when constructing the bulk caller. 
+The endpoint constants and initial state must specify properties expected by the endpoint. 
+That is, the job definer is responsible for providing endpoint constants and initial state 
+that are correct for the configured endpoint.
 
 The following illustration shows the transmittal of documents and control parameters
 during repeated calls to an IO Data Service endpoint by a bulk caller of the Java API:
@@ -105,8 +114,9 @@ during repeated calls to an IO Data Service endpoint by a bulk caller of the Jav
 
 ### Specifying Constants For Calls
 
-The **work unit** supplies the properties that are constant for one series of calls 
-to the endpoint.  Examples of potential constant properties include:
+The **endpoint constants** field supplies the properties that remain the same over the
+series of calls to the endpoint during one execution of the job.
+Examples of potential endpoint constant properties include:
 
 *  collections or permissions for all ingested records 
 *  provenance for all ingested records
@@ -157,6 +167,60 @@ Note that sessions require host affinity. That is, the load balancer uses the sa
 enode for the entire series of calls to the endpoint unless the enode fails over.
 As a result, endpoints should use sessions only when an enode cache is necessary.
 
+### Specifying Concurrency For the Bulk Caller
+
+Ordinarily, the dataflow framework itself provides concurrency (often distributed
+across multiple processes or even nodes).  For instance, Spark manages a 
+distributed cluster of Spark worker nodes, each of which can make independent
+calls to an endpoint. 
+
+In such robust environments, the connector should leave concurrency provisions - 
+along with other aspects of managing the job - to the dataflow framework.
+
+Connectors for simple, single-process environments - such as a command-line 
+runner - may need to implement concurrency. In such environments, the 
+connector can construct a bulk caller that makes use of a thread pool.
+
+The call to the **bulkCaller()** factory can either specify a thread count
+argument after the **CallContext** argument or can pass in a **CallContext**
+array that specifies a separate context for each thread. 
+
+A **CallContext** array can be especially useful when partitioning the work.
+For instance, each **CallContext** can provide different endpoint constants
+that specify a different forest so the requests in different threads
+operate on different forests and thus don't need to coordinate.
+
+When configuring a bulk caller to use multiple threads, the connector
+must specify listeners:
+
+*  For an [OutputEndpoint.BulkOutputCaller](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputEndpoint.BulkOutputCaller.html
+) or [InputOutputEndpoint.BulkInputOutputCaller](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputOutputEndpoint.BulkInputOutputCaller.html
+), the connector
+must specify a success listener to receive the output.
+*  For all bulk callers, the connector must specify a failure listener
+to receive any errors and to provide the error disposition.
+
+When configuring a **BulkOutputCaller**, the connector cannot use 
+the [OutputEndpoint.BulkOutputCaller.next()](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputEndpoint.BulkOutputCaller.html#next--
+) method to pull data from the server.
+
+### Specifying the Error Disposition In a Failure Listener
+
+The **setErrorListener()** setter method configures the bulk caller 
+with a Java function (typically, a lambda) that implements 
+a **processError()** method taking the error and the number of retries
+for this call so far and returning the error disposition.
+
+The error disposition indicates whether to retry the call, skip the call, 
+or stop the job by returning 
+the [IOEndpoint.BulkIOEndpointCaller.ErrorDisposition](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/IOEndpoint.BulkIOEndpointCaller.ErrorDisposition.html
+)
+enumeration.
+
 <a name="endpointSignatures"></a>
 ## Signature Declarations For IO Endpoints
 
@@ -193,9 +257,9 @@ The signature for an endpoint that produces output:
     {
       "endpoint": "OUTPUT_ENDPOINT_PATH", 
       "params": [
-        {"name":"session",       "datatype":"session",       "multiple":false, "nullable":true},
-        {"name":"endpointState", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
-        {"name":"workUnit",      "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true}
+        {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
+        {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
+        {"name":"endpointConstants", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true}
         ],
       "return": {"datatype":"DOCUMENT_TYPE", "multiple":true, "nullable":true}
       }
@@ -205,10 +269,10 @@ The signature for an endpoint that takes input:
       {
         "endpoint": "INPUT_ENDPOINT_PATH",
         "params": [
-          {"name":"session",       "datatype":"session",       "multiple":false, "nullable":true},
-          {"name":"endpointState", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
-          {"name":"workUnit",      "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
-          {"name":"input",         "datatype":"DOCUMENT_TYPE", "multiple":true,  "nullable":true}
+          {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
+          {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
+          {"name":"endpointConstants", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
+          {"name":"input",             "datatype":"DOCUMENT_TYPE", "multiple":true,  "nullable":true}
           ],
         "return": {"datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true}
         }
@@ -218,10 +282,10 @@ The signature for an endpoint that both takes input and produces output:
       {
         "endpoint": "INPUT_OUTPUT_ENDPOINT_PATH", 
         "params": [
-          {"name":"session",       "datatype":"session",       "multiple":false, "nullable":true},
-          {"name":"endpointState", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
-          {"name":"workUnit",      "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
-          {"name":"input",         "datatype":"DOCUMENT_TYPE", "multiple":true,  "nullable":true}
+          {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
+          {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
+          {"name":"endpointConstants", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
+          {"name":"input",             "datatype":"DOCUMENT_TYPE", "multiple":true,  "nullable":true}
           ],
         "return": {"datatype":"DOCUMENT_TYPE", "multiple":true, "nullable":true}
         }
@@ -231,9 +295,9 @@ The signature for an exec endpoint that neither takes input nor produces output:
         {
           "endpoint": "EXEC_ENDPOINT_PATH", 
           "params": [
-            {"name":"session",       "datatype":"session",       "multiple":false, "nullable":true},
-            {"name":"endpointState", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
-            {"name":"workUnit",      "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true}
+            {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
+            {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
+            {"name":"endpointConstants", "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true}
             ],
           "return": {"datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true}
           }
@@ -263,11 +327,11 @@ The specific implementation of any connector will, of course, depend on the data
 
 In general, a connector should have the following characteristics:
 
-*  Take both the declaration of the endpoint to be called and the work unit and initial endpoint state 
+*  Take both the declaration of the endpoint to be called and the endpoint constants and initial endpoint state 
 data structures for the endpoint from configuration.
 *  Construct an InputEndpoint, OutputEndpoint, InputOutputEndpoint, or ExecEndpoint as appropriate 
 for the role of the endpoint within the job, passing the endpoint declaration.  
-*  Initialize the endpoint with the configured work unit and initial endpoint state, if provided 
+*  Initialize the endpoint with the configured endpoint constants and initial endpoint state, if provided 
 by the configuration.
 *  Construct a bulk caller for the endpoint by calling the bulkCaller() factory method.
 *  Call the methods of the bulk caller to accept batches of input from the dataflow framework and / or
@@ -280,8 +344,8 @@ so the job definer can fix the configuration.
 
 Often, a job will require awareness of the MarkLogic cluster. For instance, an egress job might
 query each forest independently.  In such cases, a connector can depend on an endpoint specific 
-to the framework for processing the configuration.  For instance, a Kafka connector might pass 
-the job configuration to a Kafka initialization endpoint that returns a list of property maps
+to the framework for processing the configuration.  For instance, a Spark connector might pass 
+the job configuration to a Spark initialization endpoint that returns a list of property maps
 for constructing the tasks for the job.
 
 In most cases, the connector should avoid building in awareness of the behaviors of any endpoint. 
@@ -296,7 +360,7 @@ To implement a new endpoint, an enode developer performs the following tasks:
 *  Copy and save the appropriate [signature](#endpointSignatures) as the `*.api` declaration for the endpoint.
 *  Edit the `*.api` declaration
 *  Change the `endpoint` property to specify the full path of the endpoint within the modules database.
-*  Delete any of the optional `session`, `endpointState`, or `workUnit` control parameters that are not needed. 
+*  Delete any of the optional `session`, `endpointConstants`, or `endpointState` control parameters that are not needed. 
 *  Change every `DOCUMENT_TYPE` datatype placeholder to an appropriate document data type (either binaryDocument, 
 jsonDocument, textDocument, or xmlDocument).
 *  Implement a SJS, MJS, or XQY main module that expects parameters and returns output consistent with the 
@@ -317,7 +381,7 @@ The `*.api` file for an endpoint can provide endpoint-specific request monitorin
 
 The endpoint developer must provide the `*.api` file to the job definer for configuration of jobs
 that call the endpoint.  In addition, the endpoint developer should document how to initialize 
-the endpoint including the work unit and initial endpoint state.
+the endpoint including the endpoint constants and initial endpoint state.
 
 ## Configuring the Connector and Endpoints For a Job
 
@@ -328,5 +392,5 @@ In general, a job definer provides the following:
 
 *  The configuration for the connector such as the connection parameters for the MarkLogic server.
 *  The `*.api` files to identify each endpoint that should complete work on behalf of the job.
-*  Any portion of the work unit and initial endpoint state required by an endpoint that the connector
+*  Any portion of the endpoint constants and initial endpoint state required by an endpoint that the connector
 doesn't obtain by calling an initialization endpoint.
