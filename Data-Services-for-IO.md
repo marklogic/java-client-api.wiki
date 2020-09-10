@@ -15,92 +15,122 @@ The Java API also provides the following out-of-the-box interfaces in the
 [dataservices](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/package-summary.html)
 package for Data Service endpoints that implement document IO:
 
-| Interface               | Behavior required for the implementing endpoint               |
-|-------------------------|---------------------------------------------------------------|
-| **InputEndpoint**       | Takes zero or more documents as input with no output          |
-| **OutputEndpoint**      | Returns zero or more documents as output with no input        |
-| **InputOutputEndpoint** | Both takes documents as input and returns documents as output |
-| **ExecEndpoint**        | Executes with neither input or output                         |
+| Interface             | Behavior required for the implementing endpoint               |
+|-----------------------|---------------------------------------------------------------|
+| **InputCaller**       | Takes zero or more documents as input with no output          |
+| **OutputCaller**      | Returns zero or more documents as output with no input        |
+| **InputOutputCaller** | Both takes documents as input and returns documents as output |
+| **ExecCaller**        | Executes with neither input or output                         |
 
 An instance of one of the interfaces is constructed by calling its `on()` factory method with 
 
 *  a **DatabaseClient** specifying the appserver and user authentication
 *  a **JSONWriteHandle** providing the `*.api` declaration for the endpoint
+*  a **BufferableContentHandle** specifying the Java representation of the input
+   documents if the endpoint takes input
+*  a **BufferableContentHandle** specifying the Java representation of the output
+   documents if the endpoint takes output
 
-The following example constructs an InputEndpoint instance for calling an endpoint
-that takes document input without returning any output:
+Classes implementing BufferableContentHandle include **InputStreamHandle** for representing and
+a document as an InputStream and **StringHandle** for representing a document as a string. 
 
-    InputEndpoint caller = InputEndpoint.on(dbClient, apiDeclaration);
+The following example constructs an InputCaller instance for calling an endpoint that
+takes JSON document input as Java String instances without returning any output:
+
+    InputCaller<String> caller = InputCaller.on(
+        dbClient, apiDeclaration, new StringHandle()
+        );
 
 The `*.api` declaration must have  an `endpoint` property specifying the full path 
 of the main module in the modules database.  Any `functionName` property in 
 the `*.api` declaration is ignored when using an out-of-the-box IO endpoint interface.
 
-### Input endpoints
+The BufferableContentHandle must either specify a Format consistent with the
+document data type in the `*.api` declaration or specify no format.
 
-When constructing an **InputEndpoint** instance, the endpoint must conform to 
+### Input callers
+
+When constructing an **InputCaller** instance, the endpoint must conform to 
 the following `*.api` declaration:
 
       {
-        "endpoint": "INPUT_ENDPOINT_PATH",
+        "endpoint": "INPUT_CALLER_PATH",
         "params": [
           {"name":"input", "datatype":"DOCUMENT_TYPE", "multiple":true,  "nullable":true}
           ]
         }
 
-To call the specified input endpoint, use the
-[InputEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputEndpoint.html#call-java.io.InputStream:A-)
-method:
+To call the specified input caller, use the
+[InputCaller.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputCaller.html#call-I:A-)
+method, passing an array of objects in the representation supported by the 
+input BufferableContentHandle:
 
-    void call(InputStream[] input);
+    void call(I[] input);
 
-### Output endpoints
+For instance, for an input caller constructed with a StringHandle,
+the call() method takes a String[] array.
 
-When constructing an **OutputEndpoint** instance, the endpoint must conform to 
+*Note:* Where possible, supply input documents in a representation that can be
+resent if the request needs to be retried. Where the document 
+representation can be sent more than once (as with String), the handle implements
+the **ResendableContentHandle** marker interface. Conversely, where the
+document representation can only be sent once (as with InputStream), the handle 
+implements the **StreamingContentHandle** marker interface.
+
+### Output callers
+
+When constructing an **OutputCaller** instance, the endpoint must conform to 
 the following `*.api` declaration:
 
     {
-      "endpoint": "OUTPUT_ENDPOINT_PATH", 
+      "endpoint": "OUTPUT_CALLER_PATH", 
       "return": {"datatype":"DOCUMENT_TYPE", "multiple":true, "nullable":true}
       }
 
-To call the specified output endpoint, use the
-[OutputEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputEndpoint.html#call--)
-method:
+To call the specified Output caller, use the
+[OutputCaller.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputCaller.html#call--)
+method to receive an array of objects in the representation supported by the 
+output BufferableContentHandle:
 
-    InputStream[] call();
+    O[] call();
 
-### Input-output endpoints
+For instance, for an output caller constructed with a InputStreamHandle,
+the call() method returns an InputStream[] array. 
 
-When constructing an **InputOutputEndpoint** instance, the endpoint must conform to 
+Where input documents should be resendable, output documents can be streaming
+because the output are received instead of sent.
+
+### Input-output callers
+
+When constructing an **InputOutputCaller** instance, the endpoint must conform to 
 the following `*.api` declaration:
 
       {
-        "endpoint": "INPUT_OUTPUT_ENDPOINT_PATH", 
+        "endpoint": "INPUT_OUTPUT_CALLER_PATH", 
         "params": [
           {"name":"input", "datatype":"DOCUMENT_TYPE", "multiple":true,  "nullable":true}
           ],
         "return": {"datatype":"DOCUMENT_TYPE", "multiple":true, "nullable":true}
         }
 
-To call the specified input-output endpoint, use the
-[InputOutputEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputOutputEndpoint.html#call-java.io.InputStream:A-)
+To call the specified input-output caller, use the
+[InputOutputCaller.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputOutputCaller.html#call-I:A-)
 method:
 
-    InputStream[] call(InputStream[] input);
+    O[] call(I[] input);
 
-### Exec endpoints
+### Exec callers
 
-When constructing an **ExecEndpoint** instance, the endpoint must conform to 
+When constructing an **ExecCaller** instance, the endpoint must conform to 
 the following `*.api` declaration:
 
         {
-          "endpoint": "EXEC_ENDPOINT_PATH"
+          "endpoint": "EXEC_CALLER_PATH"
           }
 
 
-To call the specified exec endpoint, use the
-[ExecEndpoint.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/ExecEndpoint.html#call--)
+To call the specified exec caller, use the
+[ExecCaller.call()](http://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/ExecCaller.html#call--)
 method:
 
     void call();

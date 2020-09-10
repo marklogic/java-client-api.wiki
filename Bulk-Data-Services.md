@@ -38,9 +38,10 @@ caller and mediate the interaction between the dataflow framework and the caller
  
 An example that configures a caller for ingesting a stream of records:
 
-    public void inputRecords(DatabaseClient db, String apidef, Stream<InputStream> records) {
-        BulkInputCaller loader = InputEndpoint.on(db, new StringHandle(apidef))
-                                              .bulkCaller();
+    public void inputRecords(DatabaseClient db, String apidef, Stream<String> records) {
+        BulkInputCaller<String> loader =
+            InputCaller.on(db, new StringHandle(apidef), new StringHandle())
+                       .bulkCaller();
         records.forEach(loader::accept);
         loader.awaitCompletion();
     }
@@ -52,10 +53,12 @@ provide a serialized cts.query that specifies the set of records to be exported)
     public void outputRecords(
         DatabaseClient db, String apidef, String recordSetdef, Consumer<InputStream> recordConsumer
     ) {
-        OutputEndpoint outputEndpoint = OutputEndpoint.on(db, new StringHandle(apidef))
-        BulkOutputCaller unloader = outputEndpoint.bulkCaller(
-                outputEndpoint.newCallContext()
-                              .withEndpointConstants(new StringHandle(recordSetdef))
+        OutputCaller<InputStream> OutputCaller =
+            OutputCaller.on(db, new StringHandle(apidef), new InputStreamHandle())
+        BulkOutputCaller<InputStream> unloader =
+            OutputCaller.bulkCaller(
+                OutputCaller.newCallContext()
+                            .withEndpointConstants(new StringHandle(recordSetdef))
                 );
         unloader.setOutputListener(recordConsumer);
         unloader.awaitCompletion();
@@ -89,7 +92,7 @@ by the dataflow framework.
 
 In addition to accepting document input and / or responding with document output, 
 an endpoint can let the job definer control its behavior by means of
-a **CallContext** instance constructed by the [IOEndpoint.newCallContext()](
+a **CallContext** instance constructed by the [newCallContext()](
 https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/IOEndpoint.html#newCallContext--
 ) factory method. 
 
@@ -128,9 +131,10 @@ Examples of potential endpoint constant properties include:
 
 ### Maintaining State Between Calls
 
-Initialized from the configuration, the **endpoint state** properties are mutated by 
-the endpoint itself. On each call, the Java API sends the current endpoint state and
-receives the endpoint state for the next request in the response. 
+Initialized from the configuration of the connector, the **endpoint state** properties 
+are mutated by the endpoint itself. 
+On each call, the Java API sends the current endpoint state and receives the 
+endpoint state for the next request in the response. 
 
 As in RESTful architectures, the state of the endpoint is maintained on the client 
 between calls. Because the endpoint state is sent in the call, load balancers can
@@ -193,18 +197,18 @@ operate on different forests and thus don't need to coordinate.
 When configuring a bulk caller to use multiple threads, the connector
 must specify listeners:
 
-*  For an [OutputEndpoint.BulkOutputCaller](
-https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputEndpoint.BulkOutputCaller.html
-) or [InputOutputEndpoint.BulkInputOutputCaller](
-https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputOutputEndpoint.BulkInputOutputCaller.html
+*  For an [OutputCaller.BulkOutputCaller](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputCaller.BulkOutputCaller.html
+) or [InputOutputCaller.BulkInputOutputCaller](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/InputOutputCaller.BulkInputOutputCaller.html
 ), the connector
 must specify a success listener to receive the output.
 *  For all bulk callers, the connector must specify a failure listener
 to receive any errors and to provide the error disposition.
 
-When configuring a **BulkOutputCaller**, the connector cannot use 
-the [OutputEndpoint.BulkOutputCaller.next()](
-https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputEndpoint.BulkOutputCaller.html#next--
+When configuring a **BulkOutputCaller** to make concurrent calls in multiple threads,
+the connector cannot use the [OutputCaller.BulkOutputCaller.next()](
+https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/OutputCaller.BulkOutputCaller.html#next--
 ) method to pull data from the server.
 
 ### Specifying the Error Disposition In a Failure Listener
@@ -221,6 +225,14 @@ https://docs.marklogic.com/javadoc/client/com/marklogic/client/dataservices/IOEn
 )
 enumeration.
 
+The arguments to the error listener include:
+
+*  The number of times the request has been retried
+*  The error thrown by the most recent failure
+*  The CallContext for the request
+*  For input and input-output callers, an array of BufferableHandles 
+   with the input for the request
+
 <a name="endpointSignatures"></a>
 ## Signature Declarations For IO Endpoints
 
@@ -232,8 +244,10 @@ by the job definer in the job configuration so the MarkLogic connector can
 initialize the caller provided by the Java API (as shown in the input and 
 output examples earlier).
 
-All of the control parameters are optional and should be deleted from the 
-declaration if not used by the endpoint.
+All of the control parameters are optional and must be deleted from the 
+declaration if not used by the endpoint.  In particular, an endpoint
+must not declare an endpointState parameter if it doesn't return an
+document that serializes the endpointState.
 
 In addition to its use for bulk IO endpoints, the `*.api` declaration 
 can be used to generate Java interfaces for data operation endpoints callable 
@@ -255,7 +269,7 @@ by a bulk caller or by a generated class.
 The signature for an endpoint that produces output:
 
     {
-      "endpoint": "OUTPUT_ENDPOINT_PATH", 
+      "endpoint": "OUTPUT_CALLER_PATH", 
       "params": [
         {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
         {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
@@ -267,7 +281,7 @@ The signature for an endpoint that produces output:
 The signature for an endpoint that takes input:
 
       {
-        "endpoint": "INPUT_ENDPOINT_PATH",
+        "endpoint": "INPUT_CALLER_PATH",
         "params": [
           {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
           {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
@@ -280,7 +294,7 @@ The signature for an endpoint that takes input:
 The signature for an endpoint that both takes input and produces output:
 
       {
-        "endpoint": "INPUT_OUTPUT_ENDPOINT_PATH", 
+        "endpoint": "INPUT_OUTPUT_CALLER_PATH", 
         "params": [
           {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
           {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
@@ -290,10 +304,10 @@ The signature for an endpoint that both takes input and produces output:
         "return": {"datatype":"DOCUMENT_TYPE", "multiple":true, "nullable":true}
         }
 
-The signature for an exec endpoint that neither takes input nor produces output:
+The signature for an exec caller that neither takes input nor produces output:
 
         {
-          "endpoint": "EXEC_ENDPOINT_PATH", 
+          "endpoint": "EXEC_CALLER_PATH", 
           "params": [
             {"name":"session",           "datatype":"session",       "multiple":false, "nullable":true},
             {"name":"endpointState",     "datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true},
@@ -302,6 +316,9 @@ The signature for an exec endpoint that neither takes input nor produces output:
           "return": {"datatype":"DOCUMENT_TYPE", "multiple":false, "nullable":true}
           }
 
+**Note:**  An unstable earlier release used the `workUnit` name
+for the `endpointContants` parameter.  The older name is deprecated.  Support 
+for the `workUnit` parameter will be removed soon.
 
 ## Annotations For IO Endpoints
 
@@ -310,10 +327,10 @@ as much configuration of the caller from the `*.api` declaration for the endpoin
 possible.  The endpoint declaration can specify a `$bulk` annotation for supplemental
 configuration of the caller. 
 
-In particular, the declaration for an input or input-output endpoint can specify the 
+In particular, the declaration for an input or input-output caller can specify the 
 batch size for input documents as in the following sketch:
 
-    {"endpoint":"INPUT_ENDPOINT_PATH",
+    {"endpoint":"INPUT_CALLER_PATH",
     ...
     "$bulk":{
       "inputBatchSize":500
@@ -329,7 +346,7 @@ In general, a connector should have the following characteristics:
 
 *  Take both the declaration of the endpoint to be called and the endpoint constants and initial endpoint state 
 data structures for the endpoint from configuration.
-*  Construct an InputEndpoint, OutputEndpoint, InputOutputEndpoint, or ExecEndpoint as appropriate 
+*  Construct an InputCaller, OutputCaller, InputOutputCaller, or ExecCaller as appropriate 
 for the role of the endpoint within the job, passing the endpoint declaration.  
 *  Initialize the endpoint with the configured endpoint constants and initial endpoint state, if provided 
 by the configuration.
