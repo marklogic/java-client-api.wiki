@@ -6,8 +6,8 @@ entity instances provide input for downstream data consumers such as Business
 Intelligence tools or legacy databases.
 
 The **RowBatcher** interface gets the rows in batches, formatting each batch either
-as a single CSV, JSON, or XML structure or as line-delimited JSON with one JSON 
-structure per row.
+as a single CSV, JSON, or XML structure or as line-delimited JSON (with one JSON 
+structure per row).
 
 ## Prerequisites
 
@@ -183,6 +183,20 @@ join on the primary key column with the view having the other columns.
 Pass the built plan to the [RowBatcher.withBatchView()](
 http://docs.marklogic.com/javadoc/client/com/marklogic/client/datamovement/RowBatcher.html#withBatchView-com.marklogic.client.expression.PlanBuilder.ModifyPlan-
 ) method to initialize the RowBatcher with the plan. 
+
+**Recommended:**  While developing, test the export plan to confirm
+that the plan produces rows with the desired shape before exporting 
+the entire view. After each change to the plan, perform the following actions:
+
+*  Construct a test plan to get some sample rows by appending either a [ModifyPlan.limit()](
+http://docs.marklogic.com/javadoc/client/com/marklogic/client/expression/PlanBuilderBase.ModifyPlanBase.html#limit-long-
+) or [ModifyPlan.offsetLimit()](
+http://docs.marklogic.com/javadoc/client/com/marklogic/client/expression/PlanBuilderBase.ModifyPlanBase.html#offsetLimit-long-long-
+) operation to the  export plan.
+*  Get the sample rows by calling the [RowManager.resultDoc()](
+http://docs.marklogic.com/javadoc/client/com/marklogic/client/row/RowManager.html#resultDoc-com.marklogic.client.expression.PlanBuilder.Plan-T-
+) method with an argument of the test plan and the same handle 
+used as the sample handle for the RowBatcher.
 
 ### Listening For Success and Failure
 
