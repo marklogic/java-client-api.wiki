@@ -115,6 +115,13 @@ during repeated calls to an IO Data Service endpoint by a bulk caller of the Jav
 
 ![Data passed to endpoints](./images/endpointdata.png)
 
+**Analogy to Java:**  From the connector perspective, the fields of the CallContext
+resemble the following Java mechanisms:
+
+*  *endpointConstants* has a purpose similar to final fields in a Java object.
+*  *endpointState* has a purpose similar to mutable fields in a Java object.
+*  *session* has a purpose similar to weak references.
+
 ### Specifying Constants For Calls
 
 The **endpoint constants** field supplies the properties that remain the same over the

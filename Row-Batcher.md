@@ -124,65 +124,59 @@ http://docs.marklogic.com/javadoc/client/com/marklogic/client/row/RowManager.htm
 
 The [RowManager.newPlanBuilder()](
 http://docs.marklogic.com/javadoc/client/com/marklogic/client/row/RowManager.html#newPlanBuilder--
-) factory creates a **PlanBuilder** to build a plan.
+) factory creates a **PlanBuilder** to build an export plan.
+
+The efficient assignment of rows to batches is predetermined based on internal factors,
+which has important consequences for building the export plan. 
  
-The plan for exporting the view should ensure that each row indexed
-by the view yields exactly one row in the result.
+The export plan has the following characteristics:
 
-The plan characteristics:
+*  must begin with a **fromView()** accessor for the rows to export.
+*  may filter the exported rows with a **where()** operation prior to any joins.
+*  may project columns from the exported rows with a **select()** operation.
+*  may add expressions columns to the exported rows using **as()** in a **select()** operation.
+*  may join other views with the exported view.
+*  may join documents or uris to the exported rows.
 
-*  must begin with a **fromView()** accessor for the rows to be exported.
-*  may project columns from the exported rows with a **select()** 
-operation.
-*  may add columns to the exported rows through one-to-one joins with other rows
-or through document joins.
-*  may add expressions columns to the exported rows either before or after 
-any joins using **as()** in a **select()** operation.
+The export plan has the following limitations:
 
-The plan limitations:
+*  cannot sort the export view with an **orderBy()** operation.
+The sort operation would apply only to the exported rows that happen to be assigned 
+to the same batch.
 
-*  shouldn't sort the exported rows with an **orderBy()** operation.
-Because the assignment of rows to batches ignores any sort order,
-sorting the exported rows has no purpose.
+*  cannot group the export view with a **groupBy()** operation.
+The grouping operation would apply only to the exported rows that happen to be assigned 
+to the same batch.
 
-*  shouldn't increase or decrease the number of exported rows as a side
-effect of a join or with an **except()**, **groupBy()**, **intersect()**,
-**limit()**, **offset()**, **union()**, **where()**, **whereDistinct()**,
-or other operation.
-Changing the number of exported rows could result in batches 
-that have too many rows or too few rows (or even no rows).
+*  cannot take a slice of exported rows with a **limit()** or **offset()** 
+operation.  The slice operation would apply only to the exported rows that happen 
+to be assigned to the same batch.
 
-*  cannot apply a **map()**, **prepare()**, or **reduce()** operation
-anywhere in the plan.
+*  cannot apply a **map()**, **prepare()**, or **reduce()** operation.
 
 *  cannot use parameter placeholders anywhere in the plan.
 
 Joined rows can originate in any accessor including other views 
-(such as dimension tables), triples, or lexicons and can be modified
-by operations (including additional join operations) prior to the join 
-with the exported rows.
-The only limitation is that the join with the exported rows shouldn't 
-change the number of exported rows.
-Thus, where any of the joined rows has a many-to-one relation with 
-an exported row, the plan should group the joined rows on the join key 
-prior to the join operation.
+(such as dimension tables), triples, or lexicons.
+The joined rows can be modified by any operation prior to the join 
+with the export rows. 
+As an example, the joined rows could be grouped on the join key
+prior to the join to preserve a consistent number of rows in the batch.
 
-The export can get data from documents instead of (or in addition to) 
-getting data from indexes by joining documents in the plan. 
-The joined documents may be the source documents for the rows or 
-documents with document URIs provided by the rows.
-The view must have exactly one row per document (but may have a single 
-column).
-
-Instead of filtering the exported rows in the plan, the TDE
-can materialize the filter by producing a secondary view that matches 
-the appropriate subset of documents and has only a primary key column.
-The plan can then export the view that materializes the filter and
-join on the primary key column with the view having the other columns.
+The export can get data from documents by joining documents in the plan. 
+The joined documents may be the source documents for rows or 
+documents with document URIs provided by rows.
 
 Pass the built plan to the [RowBatcher.withBatchView()](
 http://docs.marklogic.com/javadoc/client/com/marklogic/client/datamovement/RowBatcher.html#withBatchView-com.marklogic.client.expression.PlanBuilder.ModifyPlan-
 ) method to initialize the RowBatcher with the plan. 
+
+The batch size applies to the number of rows taken from the export view
+at the start of the plan. You can adjust the batch size if the plan changes 
+the number of rows in the results. For instance, you might:
+
+*  Increase the batch size when the plan filters the export rows.
+*  Decrease the batch size when the plan joins on a one-to-many relationship.
 
 **Recommended:**  While developing, test the export plan to confirm
 that the plan produces rows with the desired shape before exporting 
@@ -196,7 +190,9 @@ http://docs.marklogic.com/javadoc/client/com/marklogic/client/expression/PlanBui
 *  Get the sample rows by calling the [RowManager.resultDoc()](
 http://docs.marklogic.com/javadoc/client/com/marklogic/client/row/RowManager.html#resultDoc-com.marklogic.client.expression.PlanBuilder.Plan-T-
 ) method with an argument of the test plan and the same handle 
-used as the sample handle for the RowBatcher.
+    used as the sample handle for the RowBatcher.
+*  Once the modifications to the export plan produce sample rows 
+    with the desired shape, export the entire view.
 
 ### Listening For Success and Failure
 
