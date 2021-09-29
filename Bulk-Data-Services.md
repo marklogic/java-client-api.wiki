@@ -69,6 +69,14 @@ with the dataflow framework. The endpoint is specified by configuring the connec
 interpretation by the connector, values passed through to the endpoint on each request 
 parameterize the endpoint to perform the work.
 
+**Note:** Where the input parameter or output return value has the `anyDocument` 
+data type, the `onHandles()` factory method should be used instead of the `on()` 
+factory method. In addition, input or output documents should be sent and received
+with instances of the BufferableContentHandle subclass passed to the `onHandles()`
+factory method.  When passing the handle instance for each input document, 
+set the format (possibly using the `withFormat()` fluent setter) to indicate
+the format of the input document (typically `Format.JSON` or `Format.XML`).
+
 ## Document-based IO For Endpoints
 
 A bulk Data Service endpoint implements IO by taking documents as input and / or providing 

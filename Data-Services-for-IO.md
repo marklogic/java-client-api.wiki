@@ -45,8 +45,20 @@ The `*.api` declaration must have  an `endpoint` property specifying the full pa
 of the main module in the modules database.  Any `functionName` property in 
 the `*.api` declaration is ignored when using an out-of-the-box IO endpoint interface.
 
-The BufferableContentHandle must either specify a Format consistent with the
-document data type in the `*.api` declaration or specify no format.
+In most cases, the data type of the input parameter or return value specifies 
+the format of the input or output documents.  The only exception is the `anyDocument`
+data type, which allows a mix of formats such as a mix of JSON and XML documents.
+
+For the `anyDocument` data type, us the `onHandles()` factory method instead of
+the `on()` factory method to construct the caller. The input or output must be 
+sent or received as handle instances of the same BufferableContentHandle subclass
+passed to the `onHandles()` factory method. In particular, each input handle must 
+declare the format of the input document (for instance, by calling the 
+`withFormat()` fluent setter).
+
+For other data types, the BufferableContentHandle passed to the `on()` factory 
+method must either specify a Format consistent with the document data type 
+in the `*.api` declaration or specify no format.
 
 ### Input callers
 
